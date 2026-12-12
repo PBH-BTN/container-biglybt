@@ -1,3 +1,8 @@
 #!/usr/bin/with-contenv bash
 set -eu
+# Package triggers can leave a mode-0700 root cache in a newly copied home.
+# Both stores open the system and user installations, which needs a writable cache.
+if [[ -d /config/.cache && ! -L /config/.cache && $(stat -c %u /config/.cache) == 0 ]]; then
+    chown -h abc:abc /config/.cache
+fi
 exec s6-setuidgid abc /usr/local/lib/bigly/user-apps

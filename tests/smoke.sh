@@ -53,6 +53,8 @@ check_login first:smoke-check first:wrong
 desktop bash -ec '
     test "$HOME" = /config
     test "$(getent passwd abc | cut -d: -f6)" = "$HOME"
+    test -w "$HOME/.cache"
+    flatpak list --columns=application
     flatpak remotes --user --columns=name | grep -Fx flathub
     command -v plasma-discover || command -v gnome-software
     mkdir -p "$HOME"/{Documents,.var/app/org.example.BiglyStoreTest,proot-apps/ghcr.io_linuxserver_proot-apps_smoke}
@@ -90,7 +92,7 @@ desktop bash -ec '
     test -f "$HOME/.local/share/applications/smoke.desktop"
     test -f "$HOME/proot-apps/ghcr.io_linuxserver_proot-apps_smoke/SHALAYER"
     test -f "$HOME/.var/app/org.example.BiglyStoreTest/settings"
-    flatpak list --user --app --columns=application | grep -Fx org.example.BiglyStoreTest
+    flatpak list --app --columns=application | grep -Fx org.example.BiglyStoreTest
     test -s "$HOME/.local/share/flatpak/exports/share/applications/org.example.BiglyStoreTest.desktop"
     if "$FLATPAK_BWRAP" --unshare-user --disable-userns --ro-bind / / /bin/true; then
         flatpak run --user org.example.BiglyStoreTest --version | grep "^jq-"
