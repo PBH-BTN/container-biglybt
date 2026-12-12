@@ -13,6 +13,10 @@ key "https://pkgs.tailscale.com/stable/ubuntu/$VERSION_CODENAME.noarmor.gpg" tai
 echo "deb [signed-by=/etc/apt/keyrings/openvpn.asc] https://build.openvpn.net/debian/openvpn/stable $VERSION_CODENAME main" > /etc/apt/sources.list.d/openvpn.list
 echo "deb [signed-by=/etc/apt/keyrings/tailscale.gpg] https://pkgs.tailscale.com/stable/ubuntu $VERSION_CODENAME main" > /etc/apt/sources.list.d/tailscale.list
 echo 'Acquire::Retries "5";' > /etc/apt/apt.conf.d/80retry
+# Skip optional AppStream catalogues while installing packages.
+for index in 50appstream 60icons; do
+    if [[ -f /etc/apt/apt.conf.d/$index ]]; then mv /etc/apt/apt.conf.d/$index /tmp/build/; fi
+done
 apt-get update --error-on=any
 apt-get upgrade -y --no-install-recommends -o Dpkg::Options::=--force-confold
 apt-get install -y --no-install-recommends \
@@ -22,5 +26,8 @@ apt-get install -y --no-install-recommends \
     x11-utils procps zip unzip
 update-alternatives --set java "/usr/lib/jvm/java-25-openjdk-$(dpkg --print-architecture)/bin/java"
 java -version 2>&1 | grep 'version "25'
+for index in 50appstream 60icons; do
+    if [[ -f /tmp/build/$index ]]; then mv /tmp/build/$index /etc/apt/apt.conf.d/; fi
+done
 apt-get clean
 rm -rf /var/lib/apt/lists/*

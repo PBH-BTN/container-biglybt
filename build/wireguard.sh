@@ -1,6 +1,8 @@
 #!/bin/bash
 set -euo pipefail
 export DEBIAN_FRONTEND=noninteractive
+# The disposable compiler stage does not use KDE's optional AppStream indexes.
+rm -f /etc/apt/apt.conf.d/{50appstream,60icons}
 apt-get update --error-on=any
 apt-get install -y --no-install-recommends gcc libc6-dev linux-libc-dev make xz-utils gnupg
 cd /tmp/build

@@ -34,7 +34,7 @@ docker compose logs -f --tail 80
 
 | 挂载点 | 内容 |
 | --- | --- |
-| `/config` | 用户主目录、桌面、证书、BiglyBT 安装和配置、I2P 数据 |
+| `/config` | 用户主目录、桌面、证书、BiglyBT 安装和配置 |
 | `/config/biglybt` | 首次启动从镜像复制的可写安装目录，包括程序、SWT 和共享插件 |
 | `/config/.biglybt` | BiglyBT 配置、用户插件及其设置、任务状态和 JVM 参数 |
 | `/downloads` | 对应项目中的 `downloads/`。请在 BiglyBT 中将下载目录设为此处 |
@@ -62,7 +62,7 @@ s6 在启动器结束后等待 5 秒再拉起 BiglyBT，包括异常退出和手
 - [Docker 内置 DNS](https://docs.docker.com/engine/network/) 的 `127.0.0.11` 也会被拦截。开启保护时请给隧道端点填写 IP，避免启动依赖外部 DNS。用 `VPN_DNS` 指定经隧道可达的 DNS 服务器，多个地址用逗号分隔。其次采用 WireGuard 或 GRE 配置中的 DNS。保护开启且配置中未指定时使用 `1.1.1.1`，只允许从隧道访问。OpenVPN 不执行外部 DNS 更新脚本。
 - `KILL_SWITCH=false` 允许直接联网和分流。裸镜像默认关闭，Compose 默认开启。防火墙用于阻止路由回退泄漏，不能判断 GRE 对端是否可信，也无法抵御掌握容器 root 或宿主机权限的操作者。VPN 配置由管理员提供，按敏感文件保护。
 - `ENABLE_TAILSCALE=true` 以用户态网络运行 tailscaled，启动后执行 `docker compose exec biglybt tailscale up --accept-dns=false` 认证。SOCKS5 监听 `127.0.0.1:1055`。它不接管默认路由。开启断网保护时需要先有可用隧道。
-- `ENABLE_I2P=true` 启动 Java I2P 路由器，在容器内浏览器访问 `http://127.0.0.1:7657/`。是否在 BiglyBT 插件中使用它由用户配置。Tailscale 和 I2P 均已预装，默认不运行，也不会自动解除断网保护。
+- I2P 由 BiglyBT 自身的插件管理，镜像不额外安装或启动独立路由器。
 
 ## 构建与发布
 
@@ -73,7 +73,7 @@ bash tests/smoke.sh bigly:xfce
 docker run --rm --entrypoint cat bigly:xfce /etc/bigly-versions
 ```
 
-[工作流](.github/workflows/images.yml) 在 master 推送、手动触发和每周一 04:23 UTC 运行。PR 仅构建和测试。CI 与 Compose 构建都强制拉取新 Webtop 并禁用构建缓存。APT 更新 Ubuntu 软件包、OpenJDK 25 和 strongSwan，另用 [Tailscale 稳定源](https://pkgs.tailscale.com/stable/)及 [OpenVPN stable](https://community.openvpn.net/Pages/OpenVPN%20software%20repos)。[WireGuard 工具](https://git.zx2c4.com/wireguard-tools/)取最新发行源码验证签名后编译，内核由宿主提供。[I2P](https://i2p.net/en/downloads/) 和 BiglyBT 在构建时解析官方稳定版并核对 SHA-256。Selkies 跟随上游 Webtop 的集成版本。软件源密钥指纹或文件格式变化导致校验失败时需要人工核对。
+[工作流](.github/workflows/images.yml) 在 master 推送、手动触发和每周一 04:23 UTC 运行。PR 仅构建和测试。CI 与 Compose 构建都强制拉取新 Webtop 并禁用构建缓存。APT 更新 Ubuntu 软件包、OpenJDK 25 和 strongSwan，另用 [Tailscale 稳定源](https://pkgs.tailscale.com/stable/)及 [OpenVPN stable](https://community.openvpn.net/Pages/OpenVPN%20software%20repos)。[WireGuard 工具](https://git.zx2c4.com/wireguard-tools/)取最新发行源码验证签名后编译，内核由宿主提供。BiglyBT 在构建时解析官方稳定版并核对 SHA-256。Selkies 跟随上游 Webtop 的集成版本。软件源密钥指纹或文件格式变化导致校验失败时需要人工核对。
 
 两个桌面分别使用 GitHub 的 x64 和 ARM64 原生运行器。测试通过后合并 GHCR 多架构清单，再同步到 Docker Hub。GHCR 使用内置 `GITHUB_TOKEN`，首次发布请检查包的可见性。Docker Hub 使用账户 `ghostchu`，在仓库的 Actions Secrets 中配置具有目标仓库写权限的 `DOCKERHUB_TOKEN`。缺少时仅发布 GHCR。
 

@@ -1,4 +1,4 @@
-"""Fetch official stable distributions. Verify before extracting or executing."""
+"""Fetch official stable BiglyBT. Verify before extracting or executing."""
 import hashlib
 import json
 import re
@@ -26,18 +26,4 @@ subprocess.run(["tar", "--no-same-owner", "-xzf", "bigly.tgz", "-C", "/opt"], ch
 Path("/opt/biglybt/.image-version").write_text(release["tag_name"] + "\n")
 if not Path("/opt/biglybt/biglybt").is_file():
     raise ValueError("Unexpected BiglyBT layout")
-
-page = fetch("https://i2p.net/en/downloads/", "i2p.html").decode()
-match = re.search(r'(https://files\.i2p\.net/([\d.]+)/i2pinstall_\2\.jar)["\s>]'
-                  r'.{0,4096}?SHA256:\s*([a-f0-9]{64})', page, re.S)
-if not match:
-    raise ValueError("Cannot identify stable I2P installer and checksum")
-url, version, sha = match.groups()
-fetch(url, "i2p.jar", sha)
-Path("options").write_text("INSTALL_PATH=/opt/i2p\n")
-subprocess.run(["java", "-jar", "i2p.jar", "-options", "options"],
-               input=b"0\n", check=True, timeout=120)
-if not Path("/opt/i2p/lib/router.jar").is_file():
-    raise ValueError("I2P install failed")
-Path("/opt/i2p/.image-version").write_text(version + "\n")
-print("BiglyBT", release["tag_name"], "I2P", version)
+print("BiglyBT", release["tag_name"])

@@ -1,5 +1,6 @@
 #!/bin/bash
 set -e
+pgrep -x xfce4-session >/dev/null || pgrep -x plasmashell >/dev/null
 pgrep -f '[c]om.biglybt.ui.Main' >/dev/null
 curl -ksS --max-time 5 -o /dev/null "https://127.0.0.1:${CUSTOM_HTTPS_PORT:-3001}/"
 if [[ -f /run/bigly-net/locked ]]; then

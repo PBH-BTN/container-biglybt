@@ -17,7 +17,11 @@ start() {
 inside() { docker exec "$name" "$@"; }
 wait_ready() {
     for _ in {1..75}; do
-        if inside /usr/local/bin/healthcheck >/dev/null 2>&1; then return; fi
+        if inside /usr/local/bin/healthcheck >/dev/null 2>&1 &&
+           inside s6-setuidgid abc env DISPLAY=:1 XAUTHORITY=/config/.XDG/Xauthority \
+             xwininfo -root -tree 2>/dev/null | grep '"BiglyBT" "BiglyBT"' >/dev/null; then
+            return
+        fi
         sleep 2
     done
     echo "Desktop or BiglyBT failed to start" >&2

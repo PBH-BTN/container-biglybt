@@ -4,7 +4,7 @@ ARG DESKTOP
 ENV TITLE="BiglyBT • Ubuntu ${DESKTOP}" \
     SELKIES_WAYLAND=false PIXELFLUX_WAYLAND=false \
     START_DOCKER=false DISABLE_SUDO=true \
-    KILL_SWITCH=false ENABLE_I2P=false ENABLE_TAILSCALE=false
+    KILL_SWITCH=false ENABLE_TAILSCALE=false
 COPY build/packages.sh /tmp/build/
 RUN bash /tmp/build/packages.sh
 
@@ -20,7 +20,6 @@ FROM desktop AS final
 LABEL org.opencontainers.image.source="https://github.com/Ghost-chu/container-biglybt"
 COPY --from=wireguard /out/ /usr/local/bin/
 COPY --from=apps /opt/biglybt/ /opt/biglybt/
-COPY --from=apps /opt/i2p/ /opt/i2p/
 COPY root/ /
 RUN bash /tmp/build/setup.sh && rm -rf /tmp/build
 EXPOSE 3001

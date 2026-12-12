@@ -25,7 +25,6 @@ services:
       PASSWORD: ${PASSWORD:?Set a desktop password in .env}
       CUSTOM_USER: ${CUSTOM_USER:-biglybt}
       KILL_SWITCH: ${KILL_SWITCH:-true}
-      ENABLE_I2P: ${ENABLE_I2P:-false}
       ENABLE_TAILSCALE: ${ENABLE_TAILSCALE:-false}
       VPN_DNS: ${VPN_DNS:-}
       BIGLYBT_HEAP: ${BIGLYBT_HEAP:-1024m}
