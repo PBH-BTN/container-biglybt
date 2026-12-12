@@ -81,7 +81,7 @@ docker compose logs -f --tail 80
 flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
 ```
 
-持久化适用于上述用户级安装。系统 APT、Snap 或系统范围的 Flatpak 会修改容器系统层，重建时不能保留。不要挂载整个 `/usr` 或单独携带 dpkg 数据库。
+持久化适用于上述用户级安装。Discover 使用 Flatpak 和 KDE 桌面扩展来源。Selkies 的会话总线不提供特权 PackageKit 服务，因此镜像禁用了 Discover 中不可用的系统包后端。系统 APT、Snap 或系统范围的 Flatpak 会修改容器系统层，重建时不能保留。不要挂载整个 `/usr` 或单独携带 dpkg 数据库。
 
 Flatpak 运行沙箱需要用户命名空间。Compose 使用随仓库提供的 seccomp 文件，基于 [Moby 默认规则](https://github.com/moby/profiles/blob/a0fa70805f742f7da15b367770d802ea2a86c68b/seccomp/default.json) 修改，见 [原许可证](LICENSE.moby)。为 Bubblewrap 额外允许带 `CLONE_NEWUSER` 的 clone 和 unshare，以及 mount、umount2 和 pivot_root。这些放宽的规则适用于整个容器。容器不授予 SYS_ADMIN，保留 no-new-privileges。镜像通过 `FLATPAK_BWRAP` 在私有进程和挂载命名空间里运行原版 Bubblewrap，让它在独立的 procfs 里禁用沙箱内的嵌套用户命名空间。
 

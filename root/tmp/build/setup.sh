@@ -15,6 +15,14 @@ if [[ $DESKTOP == xfce ]]; then
     cd /usr/share/glib-2.0/schemas
     printf '[org.gnome.software]\ninstall-bundles-system-wide=false\n' > 99-bigly.gschema.override
     glib-compile-schemas .
+else
+    # Selkies has a private desktop bus with no privileged PackageKit daemon.
+    # Loading that backend makes Discover display an update error on every start.
+    for plugin in /usr/lib/*/qt6/plugins/discover/packagekit-backend.so; do
+        [[ -f "$plugin" ]] || continue
+        dpkg-divert --local --rename --add --divert /opt/store/packagekit-backend.so "$plugin"
+    done
+    test -f /usr/lib/*/qt6/plugins/discover/flatpak-backend.so
 fi
 cd /etc/s6-overlay/s6-rc.d
 mkdir -p init-user-apps/dependencies.d
