@@ -1,0 +1,15 @@
+#!/bin/bash
+set -euo pipefail
+# Complete lockdown before /init can launch any networked process.
+case "${KILL_SWITCH,,}" in
+    true|yes|on|1) export KILL_SWITCH=true ;;
+    false|no|off|0) export KILL_SWITCH=false ;;
+    *) echo "Invalid KILL_SWITCH" >&2; exit 64 ;;
+esac
+if [[ "${PUID:-911}" =~ ^0+$ || "${PGID:-911}" =~ ^0+$ ]]; then
+    echo "Choose a non-root PUID and PGID" >&2
+    exit 64
+fi
+export DISABLE_SUDO=true START_DOCKER=false
+/usr/bin/python3 /usr/local/lib/bigly/network.py
+exec /init "$@"

@@ -1,0 +1,29 @@
+ARG DESKTOP=xfce
+FROM lscr.io/linuxserver/webtop:ubuntu-${DESKTOP} AS desktop
+ARG DESKTOP
+ENV TITLE="BiglyBT • Ubuntu ${DESKTOP}" \
+    SELKIES_WAYLAND=false PIXELFLUX_WAYLAND=false \
+    START_DOCKER=false DISABLE_SUDO=true \
+    KILL_SWITCH=false ENABLE_I2P=false ENABLE_TAILSCALE=false
+COPY build/packages.sh /tmp/build/
+RUN bash /tmp/build/packages.sh
+
+FROM desktop AS wireguard
+COPY build/wireguard.sh /tmp/build/
+RUN bash /tmp/build/wireguard.sh
+
+FROM desktop AS apps
+COPY build/download.py /tmp/build/
+RUN cd /tmp/build && /usr/bin/python3 download.py
+
+FROM desktop AS final
+LABEL org.opencontainers.image.source="https://github.com/Ghost-chu/container-biglybt"
+COPY --from=wireguard /out/ /usr/local/bin/
+COPY --from=apps /opt/biglybt/ /opt/biglybt/
+COPY --from=apps /opt/i2p/ /opt/i2p/
+COPY root/ /
+RUN bash /tmp/build/setup.sh && rm -rf /tmp/build
+EXPOSE 3001
+VOLUME ["/config", "/downloads"]
+ENTRYPOINT ["/usr/local/bin/boot"]
+HEALTHCHECK --start-period=100s --interval=30s --timeout=8s --retries=3 CMD ["/usr/local/bin/healthcheck"]

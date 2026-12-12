@@ -1,0 +1,7 @@
+**
+!Dockerfile
+!build/
+!build/**
+!root/
+!root/**
+**/__pycache__/**

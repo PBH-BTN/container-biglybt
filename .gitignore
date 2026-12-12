@@ -1,0 +1,12 @@
+.env
+/vpn/
+/config/
+/downloads/
+/state/
+__pycache__/
+*.pyc
+*.key
+*.pem
+*.ovpn
+*.secrets
+*.log

@@ -1,0 +1,12 @@
+#!/usr/bin/with-contenv bash
+set -eu
+unset LD_PRELOAD
+case "$(cat /run/bigly-net/kind)" in
+    openvpn)
+        cd /vpn/openvpn
+        exec openvpn --config /run/bigly-net/profile --dev tun0 --dev-type tun \
+            --disable-dco --mark 51821 --script-security 1 --auth-nocache
+        ;;
+    gre-ipsec) exec ipsec start --nofork ;;
+    *) exec sleep infinity ;;
+esac

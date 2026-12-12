@@ -1,0 +1,30 @@
+#!/bin/bash
+set -euo pipefail
+cd /config
+
+# Run as the desktop user. Renaming the completed copy also survives interrupted first boots.
+if [[ ! -e /config/biglybt ]]; then
+    tmp=$(mktemp -d /config/.seed.XXXXXXXX)
+    cp -R /opt/biglybt/. "$tmp/"
+    mv -T "$tmp" /config/biglybt
+fi
+mkdir -p .biglybt
+if [[ ! -e .biglybt/java.vmoptions ]]; then
+    echo "-Xmx${BIGLYBT_HEAP:-1024m}" > .biglybt/java.vmoptions
+fi
+if [[ ! -e Downloads && ! -L Downloads ]]; then ln -s /downloads Downloads; fi
+if [[ ! -x biglybt/biglybt || ! -s biglybt/BiglyBT.jar ]]; then
+    echo "Incomplete /config/biglybt. Restore it or rename it to reseed." >&2
+    sleep 30
+    exit 1
+fi
+until xdpyinfo >/dev/null 2>&1; do sleep 1; done
+# The official launcher runs both ScriptBeforeStartup and ScriptAfterShutdown.
+# Forward shutdown to the whole launcher process group, including its Java child.
+export JDK_JAVA_OPTIONS="--enable-native-access=ALL-UNNAMED ${JDK_JAVA_OPTIONS:-}"
+setsid /config/biglybt/biglybt &
+app=$!
+trap 'kill -TERM -- "-$app" 2>/dev/null || true; wait "$app" || true; exit 0' TERM INT
+wait "$app" || true
+echo "[biglybt] Launcher exited. s6 will restart it after 5 seconds."
+sleep 5

@@ -1,0 +1,40 @@
+services:
+  biglybt:
+    image: ${REGISTRY:-ghcr.io/ghost-chu}/container-biglybt:${DESKTOP:-xfce}
+    build:
+      context: .
+      pull: true
+      no_cache: true
+      args:
+        DESKTOP: ${DESKTOP:-xfce}
+    shm_size: 1gb
+    restart: unless-stopped
+    stop_grace_period: 40s
+    cap_add:
+      - NET_ADMIN
+    security_opt:
+      - no-new-privileges:true
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    ports:
+      - "127.0.0.1:${WEB_PORT:-3001}:3001"
+    environment:
+      PUID: ${PUID:-1000}
+      PGID: ${PGID:-1000}
+      TZ: ${TZ:-Etc/UTC}
+      PASSWORD: ${PASSWORD:?Set a desktop password in .env}
+      CUSTOM_USER: ${CUSTOM_USER:-biglybt}
+      KILL_SWITCH: ${KILL_SWITCH:-true}
+      ENABLE_I2P: ${ENABLE_I2P:-false}
+      ENABLE_TAILSCALE: ${ENABLE_TAILSCALE:-false}
+      VPN_DNS: ${VPN_DNS:-}
+      BIGLYBT_HEAP: ${BIGLYBT_HEAP:-1024m}
+    volumes:
+      - config:/config
+      - tailscale:/var/lib/tailscale
+      - ./downloads:/downloads
+      - ./vpn:/vpn:ro
+
+volumes:
+  config:
+  tailscale:

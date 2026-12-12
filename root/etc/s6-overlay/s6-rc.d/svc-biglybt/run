@@ -1,0 +1,4 @@
+#!/usr/bin/with-contenv bash
+set -eu
+if [[ $(stat -c %u /downloads) == 0 ]]; then chown -h abc:abc /downloads; fi
+exec s6-setuidgid abc /usr/local/lib/bigly/start

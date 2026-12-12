@@ -1,0 +1,7 @@
+#!/usr/bin/with-contenv bash
+set -eu
+[[ ${ENABLE_TAILSCALE,,} == true ]] || exec sleep infinity
+unset LD_PRELOAD
+install -d -m 700 /var/lib/tailscale /run/tailscale
+exec tailscaled --tun=userspace-networking --state=/var/lib/tailscale/tailscaled.state \
+    --socket=/run/tailscale/tailscaled.sock --socks5-server=127.0.0.1:1055

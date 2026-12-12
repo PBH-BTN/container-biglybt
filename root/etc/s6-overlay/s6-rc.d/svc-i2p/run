@@ -1,0 +1,8 @@
+#!/usr/bin/with-contenv bash
+set -eu
+[[ ${ENABLE_I2P,,} == true ]] || exec sleep infinity
+unset LD_PRELOAD
+cd /config
+exec s6-setuidgid abc java -Xmx512m -Djava.awt.headless=true \
+    -Di2p.dir.base=/opt/i2p -Di2p.dir.config=/config/.i2p \
+    -Djava.library.path=/opt/i2p/lib -cp '/opt/i2p/lib/*' net.i2p.router.RouterLaunch

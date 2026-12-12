@@ -1,0 +1,104 @@
+name: Build and publish BiglyBT
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 4 * * 1"
+
+concurrency:
+  group: biglybt-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  GH_IMAGE: ghcr.io/ghost-chu/container-biglybt
+  HUB_IMAGE: docker.io/ghostchu/container-biglybt
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        desktop: [xfce, kde]
+        arch: [amd64, arm64]
+        include:
+          - arch: amd64
+            runner: ubuntu-24.04
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    env:
+      DESKTOP: ${{ matrix.desktop }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build from current stable releases
+        run: |
+          docker build --pull --no-cache --build-arg DESKTOP="$DESKTOP" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" -t bigly:test .
+          test "$(docker image inspect --format '{{.Architecture}}' bigly:test)" = "$ARCH"
+      - name: Check desktop, Java, recovery, persistence and network lockdown
+        run: bash tests/smoke.sh bigly:test
+      - name: Stage tested architecture on GHCR
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          tag="$GH_IMAGE:$DESKTOP-$ARCH"
+          docker tag bigly:test "$tag"
+          docker push "$tag"
+
+  publish:
+    needs: build
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Assemble and verify multi-platform images on GHCR
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          for desktop in xfce kde; do
+            tags=(-t "$GH_IMAGE:$desktop")
+            if [[ $desktop == xfce ]]; then tags+=(-t "$GH_IMAGE:latest"); fi
+            docker buildx imagetools create "${tags[@]}" \
+              "$GH_IMAGE:$desktop-amd64" "$GH_IMAGE:$desktop-arm64"
+            docker buildx imagetools inspect "$GH_IMAGE:$desktop" --raw |
+              jq -e '[.manifests[].platform.architecture] | contains(["amd64","arm64"])'
+          done
+
+  dockerhub:
+    needs: publish
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: read
+    steps:
+      - name: Mirror tested manifests and layers to Docker Hub
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+        run: |
+          if [[ -z $HUB_TOKEN ]]; then
+            echo "::warning::Set DOCKERHUB_TOKEN to enable Docker Hub publishing. GHCR is ready."
+            exit 0
+          fi
+          if ! command -v skopeo >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y skopeo
+          fi
+          echo "$GH_TOKEN" | skopeo login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          echo "$HUB_TOKEN" | skopeo login docker.io -u ghostchu --password-stdin
+          for tag in xfce kde latest; do
+            skopeo copy --retry-times 4 --all "docker://$GH_IMAGE:$tag" "docker://$HUB_IMAGE:$tag"
+            skopeo inspect --raw "docker://$HUB_IMAGE:$tag" |
+              jq -e '[.manifests[].platform.architecture] | contains(["amd64","arm64"])'
+          done

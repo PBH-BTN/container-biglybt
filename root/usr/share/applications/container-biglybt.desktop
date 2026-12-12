@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=BiglyBT
+Icon=/config/biglybt/biglybt.png
+Exec=/config/biglybt/biglybt %U
+Terminal=false
+Categories=Network;FileTransfer;P2P;
+MimeType=application/x-bittorrent;x-scheme-handler/magnet;
