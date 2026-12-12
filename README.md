@@ -87,6 +87,12 @@ Flatpak 运行沙箱需要用户命名空间。Compose 使用随仓库提供的 
 
 宿主机的 AppArmor、内核或运行时仍可能禁止嵌套沙箱。在桌面终端执行 `"$FLATPAK_BWRAP" --unshare-user --disable-userns --ro-bind / / /bin/true` 可检查兼容性。只用 Selkies 应用中心时可以移除 Compose 的 seccomp 行使用 Docker 默认规则。
 
+## qBittorrent WebUI
+
+构建镜像时自动下载 [qBittorrent WebUI 最新稳定版](https://github.com/PBH-BTN/biglybt-qbittorrentwebui/releases/latest)，核对 GitHub 发布附件的 SHA-256 后随 BiglyBT 安装到 `/config/biglybt/plugins/qbtwebui/`。启动时无需联网。已有 `/config/biglybt` 的部署沿用原安装，不自动补装或替换插件。
+
+在容器桌面的浏览器中打开 [WebUI](http://127.0.0.1:18080/)，默认用户名为 `admin`。在 BiglyBT 的 **工具 → 选项 → 插件 → qBittorrent WebUI** 查看临时密码并设置长期密码。Compose 默认不向宿主机映射此端口。
+
 ## 数据与更新
 
 | 挂载点 | 内容 |

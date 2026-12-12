@@ -50,6 +50,9 @@ grep -F 'Set SELKIES_BASIC_AUTH_PASSWORD' <<< "$message"
 start -e CUSTOM_USER=first -e PASSWORD=smoke-check
 wait_ready
 check_login first:smoke-check first:wrong
+desktop bash -ec 'test -s /config/biglybt/plugins/qbtwebui/qbtwebui_*.jar'
+inside curl -fsS --noproxy '*' --retry 15 --retry-connrefused --retry-delay 1 \
+    --max-time 5 http://127.0.0.1:18080/ -o /dev/null
 desktop bash -ec '
     test "$HOME" = /config
     test "$(getent passwd abc | cut -d: -f6)" = "$HOME"

@@ -1,5 +1,6 @@
-"""Fetch official stable BiglyBT. Verify before extracting or executing."""
+"""Fetch stable BiglyBT and its qBittorrent WebUI plugin."""
 import hashlib
+import json
 import re
 import subprocess
 from pathlib import Path
@@ -32,3 +33,16 @@ Path("/opt/biglybt/.image-version").write_text(tag + "\n")
 if not Path("/opt/biglybt/biglybt").is_file():
     raise ValueError("Unexpected BiglyBT layout")
 print("BiglyBT", tag)
+
+release = json.loads(fetch(
+    "https://api.github.com/repos/PBH-BTN/biglybt-qbittorrentwebui/releases/latest",
+    "qbtwebui.json"))
+plugin, = (item for item in release["assets"]
+           if re.fullmatch(r"qbtwebui_[0-9.]+\.jar", item["name"]))
+digest = plugin.get("digest") or ""
+if not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+    raise ValueError("Missing or invalid qbtwebui SHA-256 digest")
+directory = Path("/opt/biglybt/plugins/qbtwebui")
+directory.mkdir()
+fetch(plugin["browser_download_url"], directory / plugin["name"], digest[7:])
+print("qbtwebui", plugin["name"])

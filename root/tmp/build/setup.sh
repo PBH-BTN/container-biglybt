@@ -39,6 +39,7 @@ done
 echo 25000 > svc-biglybt/timeout-kill
 {
     echo "BiglyBT $(cat /opt/biglybt/.image-version)"
+    basename /opt/biglybt/plugins/qbtwebui/qbtwebui_*.jar .jar
     selkies --version
     wg --version
     dpkg-query -W openjdk-25-jre tailscale openvpn strongswan-charon flatpak
