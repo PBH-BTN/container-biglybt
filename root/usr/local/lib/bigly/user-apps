@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+cd /config
+# Keep user stores, launchers, app settings and the desktop in one home volume.
+mkdir -p proot-apps .local/share/applications .var/app
+if [[ ${ENABLE_FLATHUB:-true} == true && ! -e .local/share/flatpak/repo ]]; then
+    # Install only on first use. Never re-add a removed remote or replace an existing repo.
+    mkdir -p .local/share/flatpak
+    work=$(mktemp -d .local/share/flatpak/.seed.XXXXXXXX)
+    cp -R /opt/store/flatpak/repo "$work/"
+    mv -T "$work/repo" .local/share/flatpak/repo
+    rmdir "$work"
+fi

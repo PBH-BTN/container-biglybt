@@ -2,6 +2,9 @@
 /vpn/
 /config/
 /downloads/
+/downloads-xfce/
+/downloads-kde/
+/desktop-password
 /state/
 __pycache__/
 *.pyc

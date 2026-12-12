@@ -2,7 +2,11 @@
 set -e
 pgrep -x xfce4-session >/dev/null || pgrep -x plasmashell >/dev/null
 pgrep -f '[c]om.biglybt.ui.Main' >/dev/null
-curl -ksS --max-time 5 -o /dev/null "https://127.0.0.1:${CUSTOM_HTTPS_PORT:-3001}/"
+prefix=${SELKIES_SUBFOLDER:-${SUBFOLDER:-}}
+prefix=${prefix#/}
+url="https://127.0.0.1:${CUSTOM_HTTPS_PORT:-3001}/${prefix:+${prefix%/}/}"
+# An anonymous 200 would be a security regression.
+[[ $(curl --noproxy '*' -ksS --max-time 5 -o /dev/null -w '%{http_code}' "$url") == 401 ]]
 if [[ -f /run/bigly-net/locked ]]; then
     for cmd in iptables ip6tables; do
         "$cmd" -S OUTPUT | grep -q '^-P OUTPUT DROP'

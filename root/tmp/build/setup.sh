@@ -3,7 +3,21 @@ set -eu
 chmod 1777 /tmp
 mkdir -p /vpn /downloads
 chmod 755 /usr/local/bin/{boot,healthcheck} /usr/local/lib/bigly/start /opt/biglybt/biglybt
+# Create a first-run template without contacting Flathub or exporting user secrets.
+mkdir -p /opt/store
+XDG_DATA_HOME=/opt/store flatpak remote-add --user --from flathub /usr/share/flathub.flatpakrepo
+grep -qx 'gpg-verify=true' /opt/store/flatpak/repo/config
+if [[ $DESKTOP == xfce ]]; then
+    cd /usr/share/glib-2.0/schemas
+    printf '[org.gnome.software]\ninstall-bundles-system-wide=false\n' > 99-bigly.gschema.override
+    glib-compile-schemas .
+fi
 cd /etc/s6-overlay/s6-rc.d
+mkdir -p init-user-apps/dependencies.d
+touch init-user-apps/dependencies.d/init-config-end init-services/dependencies.d/init-user-apps
+echo oneshot > init-user-apps/type
+echo /etc/s6-overlay/s6-rc.d/init-user-apps/run > init-user-apps/up
+chmod 755 init-user-apps/run /usr/local/lib/bigly/user-apps
 for service in svc-biglybt svc-tailscale svc-vpn; do
     mkdir -p "$service/dependencies.d"
     touch "$service/dependencies.d/init-services" "user/contents.d/$service"
@@ -15,6 +29,6 @@ echo 25000 > svc-biglybt/timeout-kill
     echo "BiglyBT $(cat /opt/biglybt/.image-version)"
     selkies --version
     wg --version
-    dpkg-query -W openjdk-25-jre tailscale openvpn strongswan-charon
+    dpkg-query -W openjdk-25-jre tailscale openvpn strongswan-charon flatpak
 } > /etc/bigly-versions
 cat /etc/bigly-versions

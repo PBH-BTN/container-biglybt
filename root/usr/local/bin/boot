@@ -1,5 +1,21 @@
 #!/bin/bash
 set -euo pipefail
+# Keep HTTP, HTTPS and the desktop websocket behind Selkies' own login.
+# Webtop also accepts PASSWORD and CUSTOM_USER. Never supply a shared password.
+export SELKIES_ENABLE_BASIC_AUTH=true
+export SELKIES_BASIC_AUTH_USER="${SELKIES_BASIC_AUTH_USER:-${CUSTOM_USER:-biglybt}}"
+if [[ "$SELKIES_BASIC_AUTH_USER" == *:* || "$SELKIES_BASIC_AUTH_USER" =~ [[:cntrl:]] ]]; then
+    echo "Invalid Selkies username" >&2
+    exit 64
+fi
+if [[ -z "${SELKIES_BASIC_AUTH_PASSWORD:-${PASSWORD:-}}" ]]; then
+    if [[ ! -s "${SELKIES_BASIC_AUTH_PASSWORD_FILE:-}" || ! -f "${SELKIES_BASIC_AUTH_PASSWORD_FILE:-}" ]]; then
+        echo "Set SELKIES_BASIC_AUTH_PASSWORD, PASSWORD or SELKIES_BASIC_AUTH_PASSWORD_FILE before starting" >&2
+        exit 64
+    fi
+fi
+export HOME=/config
+export XDG_DATA_DIRS="/config/.local/share/flatpak/exports/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 # Complete lockdown before /init can launch any networked process.
 case "${KILL_SWITCH,,}" in
     true|yes|on|1) export KILL_SWITCH=true ;;

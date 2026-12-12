@@ -18,7 +18,29 @@ cp .env.example .env
 mkdir -p vpn downloads
 ```
 
-先编辑 `.env`，设置强密码 `PASSWORD`，用 `DESKTOP=xfce` 或 `DESKTOP=kde` 选择桌面。默认 Compose 配置开启断网保护。**如果没有挂载隧道配置，桌面可以登录，应用不能访问外网。** 需要直接联网时显式设置 `KILL_SWITCH=false`。
+在 `.env` 设置强密码 `PASSWORD`。密码含 `$`、空格或 `#` 时建议用单引号。Compose 默认开启断网保护。**没有挂载隧道配置时可以登录桌面，应用和软件中心不能联网。** 需要直接联网时显式设置 `KILL_SWITCH=false`。
+
+### 选择桌面
+
+| 桌面 | 完整 Compose 文件 | 默认 HTTPS 地址 | 默认下载挂载 |
+| --- | --- | --- | --- |
+| XFCE | [docker-compose.xfce.yml](docker-compose.xfce.yml) | [localhost:3001](https://localhost:3001) | `./downloads-xfce` |
+| KDE Plasma | [docker-compose.kde.yml](docker-compose.kde.yml) | [localhost:3002](https://localhost:3002) | `./downloads-kde` |
+
+选择一条命令即可。两个文件各自定义项目名、命名卷和端口，也可以同时运行。单独下载时，把 [flatpak-seccomp.json](flatpak-seccomp.json) 放在 YAML 同目录。使用 OpenVPN 时取消 `devices` 和 TUN 映射的注释。
+
+```sh
+docker compose -f docker-compose.xfce.yml up -d --pull always
+docker compose -f docker-compose.kde.yml up -d --pull always
+```
+
+两份文件按用途列出镜像参数与 Selkies 2.3 的环境选项。可选行默认注释。取消注释后，可直接填写值或将空值键交给同名的 shell 变量或 `.env`。例如启用 `# ENABLE_TAILSCALE: ...` 后在 `.env` 中写 `ENABLE_TAILSCALE=true`。通过 `docker compose -f docker-compose.kde.yml config --quiet` 检查配置，避免在日志中打印展开的凭据。
+
+Webtop 通过启动参数控制监听方式、端口和证书。端口用 `CUSTOM_PORT` 和 `CUSTOM_HTTPS_PORT`，证书位于 `/config/ssl/cert.pem` 和 `cert.key`。登录固定开启。桌面以 X11 为准，Wayland、其他会话类型和主令牌模式未纳入测试。命令 `docker run --rm --entrypoint selkies ghcr.io/ghost-chu/container-biglybt:xfce --help` 可查看当前版本参数说明。
+
+### 已有部署和本地构建
+
+已有部署可以继续使用 [compose.yaml](compose.yaml)，在 `.env` 用 `DESKTOP=xfce` 或 `DESKTOP=kde` 选择桌面。默认端口为 3001，下载目录为 `./downloads`。
 
 ```sh
 docker compose pull
@@ -26,9 +48,42 @@ docker compose up -d --no-build
 docker compose logs -f --tail 80
 ```
 
-浏览器访问 [https://localhost:3001](https://localhost:3001)，用户名默认 `biglybt`。初次启动使用自签名证书。需要从其他机器访问时建议用 SSH 端口转发。不要向公网直接暴露桌面。单独用 `docker run` 时务必配置 `PASSWORD`，基础镜像默认不要求认证。Compose 只发布宿主机回环端口。
+迁移到独立 Compose 文件前先用原配置执行 `docker compose stop`。用 `docker inspect "$(docker compose ps -aq biglybt)" --format '{{json .Mounts}}'` 核对原有挂载，将原命名卷名填入 `CONFIG_VOLUME`、`TAILSCALE_VOLUME`，另设 `DOWNLOADS_DIR=./downloads`。原来用宿主目录挂载的，保持原来的目录路径。默认项目名不同，未指定原卷时会创建空家目录。两个运行中的实例不能共用同一份家目录。保留原来的 PUID 和 PGID。
 
-需要从本地构建时执行 `docker compose build && docker compose up -d --no-build`。每个桌面使用独立的 Compose 项目名即可并行运行，例如 `docker compose -p bt-kde up -d`，记得区分 `WEB_PORT` 和下载目录。不要让两个运行中的实例共享同一份配置。
+本地构建用 `docker compose build && docker compose up -d --no-build`。
+
+### Selkies 鉴权
+
+使用 Selkies 内置 HTTP Basic 登录，默认用户名为 `biglybt`。没有设置密码时容器会退出。使用 HTTPS，自签名证书可替换。只发布宿主机回环端口，需要从其他机器访问时建议用 SSH 端口转发。按 [Webtop 的安全建议](https://docs.linuxserver.io/images/docker-webtop/)，公网访问应另加带强鉴权的反向代理。
+
+| 变量 | 用法 |
+| --- | --- |
+| `SELKIES_BASIC_AUTH_USER` | 用户名，兼容 `CUSTOM_USER` |
+| `SELKIES_BASIC_AUTH_PASSWORD` | 登录密码，兼容 `PASSWORD`。同时设置时优先使用 Selkies 变量 |
+| `SELKIES_BASIC_AUTH_VIEWONLY_PASSWORD` | 可选的只读密码。与主密码不同，使用同一个用户名 |
+| `SELKIES_BASIC_AUTH_PASSWORD_FILE` | 可选的容器内密码文件。注释主密码行，启用对应的只读挂载和文件变量，保证桌面用户可读 |
+
+环境变量可以被有 Docker 管理权限的用户读取。不要提交 `.env` 和密码文件。改密后执行原来的 `up -d --force-recreate` 命令，不会清空家目录。
+
+## 应用中心与家目录
+
+两个桌面的 Linux 用户均为 `abc`，家目录为 **`/config`**。只要复用同一个 Linux 命名卷即可保留文档、隐藏文件、桌面布局、应用和个人配置。请勿给子目录另挂空卷。Windows 和 macOS 上推荐使用 Docker 命名卷以支持符号链接和 Unix 权限。
+
+| 应用来源 | 安装方式 | 持久化位置 |
+| --- | --- | --- |
+| Selkies 侧栏的应用中心 | 直接安装，使用 [proot-apps](https://github.com/linuxserver/proot-apps) | `~/proot-apps`、`~/.local/bin`、`~/.local/share/applications` 和桌面快捷方式 |
+| KDE 自带的 [Discover](https://apps.kde.org/discover/) | 选择用户级 Flathub 来源 | `~/.local/share/flatpak` 保存程序和运行时，`~/.var/app` 保存应用数据 |
+| XFCE 的 GNOME Software | 同样选择用户级 Flathub，默认按用户安装 | 与 Discover 相同 |
+
+镜像为新家目录离线预置 Flathub 的签名校验密钥和源，首次联网后才能加载目录。设 `ENABLE_FLATHUB=false` 可跳过首次初始化。已有的 Flatpak 仓库保持原样，手动删除的来源不会在重启时加回。可用 `flatpak remotes --user`、`flatpak list --user` 和 `selkies-proot list` 核对。如需手工添加来源，请在桌面终端执行 [Flatpak 用户级安装](https://docs.flatpak.org/en/latest/using-flatpak.html)命令。
+
+```sh
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+```
+
+持久化适用于上述用户级安装。系统 APT、Snap 或系统范围的 Flatpak 会修改容器系统层，重建时不能保留。不要挂载整个 `/usr` 或单独携带 dpkg 数据库。
+
+Flatpak 运行沙箱需要用户命名空间。Compose 使用随仓库提供的 seccomp 文件，基于 [Moby 默认规则](https://github.com/moby/profiles/blob/a0fa70805f742f7da15b367770d802ea2a86c68b/seccomp/default.json) 修改，见 [原许可证](LICENSE.moby)。为 Bubblewrap 额外允许带 `CLONE_NEWUSER` 的 clone 和 unshare，以及 mount、umount2 和 pivot_root。容器不授予 SYS_ADMIN，保留 no-new-privileges。宿主机的 AppArmor、内核或运行时仍可能禁止嵌套沙箱。可在桌面终端用 `/usr/bin/bwrap --ro-bind / / --unshare-user /bin/true` 检查。只需 Selkies 应用中心时可以移除 Compose 的 seccomp 行使用 Docker 默认规则。
 
 ## 数据与更新
 
@@ -56,7 +111,7 @@ s6 在启动器结束后等待 5 秒再拉起 BiglyBT，包括异常退出和手
 | GRE | `vpn/gre.json` | IPv4 外层。remote 为对端 IP，address 为本端隧道 CIDR。可选 local、key、mtu、routes、dns。默认路由为 `0.0.0.0/0`。**GRE 本身没有加密或身份校验** |
 | GRE + IPsec | `vpn/gre-ipsec.json` 和 `vpn/ipsec.secrets` | strongSwan IKEv2 PSK 传输模式，双方保护协议 47。即使关闭全局断网保护，也拒绝这个对端的明文 GRE |
 
-宿主机需提供对应内核功能，包含 netfilter、TUN、WireGuard、GRE 或 XFRM。Compose 使用独立网络命名空间和 `NET_ADMIN`，没有使用 privileged。只有 OpenVPN 必须映射 `/dev/net/tun`，其他模式在没有该设备的主机上可以移除 Compose 的 devices 段。GRE 需要外部网络能转发 IP 协议 47，IPsec 还涉及 UDP 500/4500 和 ESP，普通 Docker 端口映射无法转发裸 GRE。跨 NAT 部署前检查对端的寻址和转发能力。禁止搭配 host 网络或共享其他容器的网络命名空间，以免改变宿主或其他容器的路由和防火墙。
+宿主机需提供对应内核功能，包含 netfilter、TUN、WireGuard、GRE 或 XFRM。Compose 使用独立网络命名空间和 `NET_ADMIN`，没有使用 privileged。只有 OpenVPN 必须映射 `/dev/net/tun`，在独立配置里请启用 devices 段。GRE 需要外部网络能转发 IP 协议 47，IPsec 还涉及 UDP 500/4500 和 ESP，普通 Docker 端口映射无法转发裸 GRE。跨 NAT 部署前检查对端的寻址和转发能力。禁止搭配 host 网络或共享其他容器的网络命名空间，以免改变宿主或其他容器的路由和防火墙。
 
 - `KILL_SWITCH=true` 在 s6 和桌面启动前对 IPv4、IPv6 的 OUTPUT 和 FORWARD 设默认丢弃。规则安装失败即停止启动。只放行回环、浏览器连接的回复、隧道传输报文和经指定隧道接口路由的流量。不会因一次握手成功放开物理网卡。隧道消失、路由回退、仅分流部分地址或只有 IPv4 隧道时，其他直连流量继续被丢弃。
 - [Docker 内置 DNS](https://docs.docker.com/engine/network/) 的 `127.0.0.11` 也会被拦截。开启保护时请给隧道端点填写 IP，避免启动依赖外部 DNS。用 `VPN_DNS` 指定经隧道可达的 DNS 服务器，多个地址用逗号分隔。其次采用 WireGuard 或 GRE 配置中的 DNS。保护开启且配置中未指定时使用 `1.1.1.1`，只允许从隧道访问。OpenVPN 不执行外部 DNS 更新脚本。

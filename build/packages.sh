@@ -19,13 +19,23 @@ for index in 50appstream 60icons; do
 done
 apt-get update --error-on=any
 apt-get upgrade -y --no-install-recommends -o Dpkg::Options::=--force-confold
+case "$DESKTOP" in
+    xfce) store=(gnome-software gnome-software-plugin-flatpak) ;;
+    kde)  store=(plasma-discover plasma-discover-backend-flatpak) ;;
+    *) exit 64 ;;
+esac
 apt-get install -y --no-install-recommends \
+    flatpak dbus-x11 "${store[@]}" \
     ca-certificates curl python3 iproute2 iptables openvpn tailscale \
     strongswan-starter strongswan-charon libstrongswan-extra-plugins libcharon-extra-plugins \
     openjdk-25-jre libjna-java libwebkit2gtk-4.1-0 libgtk-3-0t64 \
     x11-utils procps zip unzip
 update-alternatives --set java "/usr/lib/jvm/java-25-openjdk-$(dpkg --print-architecture)/bin/java"
 java -version 2>&1 | grep 'version "25'
+# Seed a signed, user-scoped remote even when the first boot is offline.
+curl -fsSL --retry 5 --retry-all-errors https://dl.flathub.org/repo/flathub.flatpakrepo \
+    -o /usr/share/flathub.flatpakrepo
+echo "3371dd250e61d9e1633630073fefda153cd4426f72f4afa0c3373ae2e8fea03a  /usr/share/flathub.flatpakrepo" | sha256sum -c -
 for index in 50appstream 60icons; do
     if [[ -f /tmp/build/$index ]]; then mv /tmp/build/$index /etc/apt/apt.conf.d/; fi
 done
