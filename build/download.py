@@ -1,6 +1,5 @@
 """Fetch official stable BiglyBT. Verify before extracting or executing."""
 import hashlib
-import json
 import re
 import subprocess
 from pathlib import Path
@@ -17,13 +16,19 @@ def fetch(url, path, sha=None):
     return data
 
 
-release = json.loads(fetch(
-    "https://api.github.com/repos/BiglySoftware/BiglyBT/releases/latest", "bigly.json"))
-asset = next(a for a in release["assets"] if a["name"] == "GitHub_BiglyBT_unix.tar.gz")
-sha = re.fullmatch(r"sha256:([0-9a-f]{64})", asset["digest"])[1]
-fetch(asset["browser_download_url"], "bigly.tgz", sha)
+# Pin both downloads to the same stable release without consuming GitHub API quota.
+base = "https://github.com/BiglySoftware/BiglyBT/releases"
+redirect = subprocess.check_output(
+    ["curl", "-fsS", "--retry", "5", "--retry-all-errors", "--max-time", "60",
+     "-o", "/dev/null", "-w", "%{redirect_url}", f"{base}/latest"], text=True)
+tag = re.fullmatch(re.escape(base) + r"/tag/(v[0-9.]+)", redirect)[1]
+url = f"{base}/download/{tag}"
+sums = fetch(f"{url}/GitHub_sha256sum.txt", "sums").decode().splitlines()
+asset = "GitHub_BiglyBT_unix.tar.gz"
+sha, = (line.split()[0] for line in sums if line.split() and line.split()[-1].lstrip("*") == asset)
+fetch(f"{url}/{asset}", "bigly.tgz", sha)
 subprocess.run(["tar", "--no-same-owner", "-xzf", "bigly.tgz", "-C", "/opt"], check=True)
-Path("/opt/biglybt/.image-version").write_text(release["tag_name"] + "\n")
+Path("/opt/biglybt/.image-version").write_text(tag + "\n")
 if not Path("/opt/biglybt/biglybt").is_file():
     raise ValueError("Unexpected BiglyBT layout")
-print("BiglyBT", release["tag_name"])
+print("BiglyBT", tag)

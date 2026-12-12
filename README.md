@@ -70,10 +70,13 @@ s6 在启动器结束后等待 5 秒再拉起 BiglyBT，包括异常退出和手
 docker build --pull --no-cache --build-arg DESKTOP=xfce -t bigly:xfce .
 docker build --pull --no-cache --build-arg DESKTOP=kde -t bigly:kde .
 bash tests/smoke.sh bigly:xfce
+python3 tests/tunnels.py bigly:xfce
 docker run --rm --entrypoint cat bigly:xfce /etc/bigly-versions
 ```
 
-[工作流](.github/workflows/images.yml) 在 master 推送、手动触发和每周一 04:23 UTC 运行。PR 仅构建和测试。CI 与 Compose 构建都强制拉取新 Webtop 并禁用构建缓存。APT 更新 Ubuntu 软件包、OpenJDK 25 和 strongSwan，另用 [Tailscale 稳定源](https://pkgs.tailscale.com/stable/)及 [OpenVPN stable](https://community.openvpn.net/Pages/OpenVPN%20software%20repos)。[WireGuard 工具](https://git.zx2c4.com/wireguard-tools/)取最新发行源码验证签名后编译，内核由宿主提供。BiglyBT 在构建时解析官方稳定版并核对 SHA-256。Selkies 跟随上游 Webtop 的集成版本。软件源密钥指纹或文件格式变化导致校验失败时需要人工核对。
+`tests/tunnels.py` 用临时容器配对测试四种隧道，检查隧道连通性、默认路由和接口关闭后的防火墙丢包。需要支持上述协议的 Linux 内核及 TUN 设备。
+
+[工作流](.github/workflows/images.yml) 在 master 推送、手动触发和每周一 04:23 UTC 运行。PR 仅构建和测试。CI 与 Compose 构建都强制拉取新 Webtop 并禁用构建缓存。APT 更新 Ubuntu 软件包、OpenJDK 25 和 strongSwan，另用 [Tailscale 稳定源](https://pkgs.tailscale.com/stable/)及 [OpenVPN stable](https://community.openvpn.net/Pages/OpenVPN%20software%20repos)。[WireGuard 工具](https://github.com/WireGuard/wireguard-tools)取最新稳定标签，核对签名及发布者指纹后编译，内核由宿主提供。BiglyBT 在构建时解析官方稳定版并核对 SHA-256。Selkies 跟随上游 Webtop 的集成版本。软件源密钥指纹或文件格式变化导致校验失败时需要人工核对。
 
 两个桌面分别使用 GitHub 的 x64 和 ARM64 原生运行器。测试通过后合并 GHCR 多架构清单，再同步到 Docker Hub。GHCR 使用内置 `GITHUB_TOKEN`，首次发布请检查包的可见性。Docker Hub 使用账户 `ghostchu`，在仓库的 Actions Secrets 中配置具有目标仓库写权限的 `DOCKERHUB_TOKEN`。缺少时仅发布 GHCR。
 

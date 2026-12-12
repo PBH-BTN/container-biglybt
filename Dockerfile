@@ -18,6 +18,8 @@ RUN cd /tmp/build && /usr/bin/python3 download.py
 
 FROM desktop AS final
 LABEL org.opencontainers.image.source="https://github.com/Ghost-chu/container-biglybt"
+LABEL org.opencontainers.image.title="BiglyBT" \
+      org.opencontainers.image.description="BiglyBT with Java 25, Ubuntu LTS, Selkies and optional VPN lockdown"
 COPY --from=wireguard /out/ /usr/local/bin/
 COPY --from=apps /opt/biglybt/ /opt/biglybt/
 COPY root/ /
