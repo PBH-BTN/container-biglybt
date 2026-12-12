@@ -1,0 +1,6 @@
+#!/bin/sh
+# Bubblewrap disables nested user namespaces inside each Flatpak sandbox. Docker's
+# /proc/sys is read-only. Give bwrap its own PID namespace and private procfs so it
+# can apply that restriction locally. Keep the invoking user's uid and gid.
+exec /usr/bin/unshare --map-current-user --mount --pid --fork --kill-child --mount-proc \
+    /usr/bin/bwrap "$@"

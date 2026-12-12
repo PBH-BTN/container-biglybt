@@ -17,7 +17,7 @@ COPY build/download.py /tmp/build/
 RUN cd /tmp/build && /usr/bin/python3 download.py
 
 FROM desktop AS final
-ENV SELKIES_ENABLE_BASIC_AUTH=true HOME=/config
+ENV HOME=/config FLATPAK_BWRAP=/usr/local/lib/bigly/flatpak-bwrap
 LABEL org.opencontainers.image.source="https://github.com/Ghost-chu/container-biglybt"
 LABEL org.opencontainers.image.title="BiglyBT" \
       org.opencontainers.image.description="BiglyBT with Java 25, Ubuntu LTS, Selkies and optional VPN lockdown"

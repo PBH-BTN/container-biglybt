@@ -7,6 +7,10 @@ chmod 755 /usr/local/bin/{boot,healthcheck} /usr/local/lib/bigly/start /opt/bigl
 mkdir -p /opt/store
 XDG_DATA_HOME=/opt/store flatpak remote-add --user --from flathub /usr/share/flathub.flatpakrepo
 grep -qx 'gpg-verify=true' /opt/store/flatpak/repo/config
+# Flatpak creates its own 0700 directories. This image template contains public keys only.
+chmod -R a+rX /opt/store
+chmod 755 /usr/local/lib/bigly/flatpak-bwrap
+s6-setuidgid abc test -r /opt/store/flatpak/repo/flathub.trustedkeys.gpg
 if [[ $DESKTOP == xfce ]]; then
     cd /usr/share/glib-2.0/schemas
     printf '[org.gnome.software]\ninstall-bundles-system-wide=false\n' > 99-bigly.gschema.override

@@ -91,7 +91,12 @@ desktop bash -ec '
     test -f "$HOME/proot-apps/ghcr.io_linuxserver_proot-apps_smoke/SHALAYER"
     test -f "$HOME/.var/app/org.example.BiglyStoreTest/settings"
     flatpak list --user --app --columns=application | grep -Fx org.example.BiglyStoreTest
-    test -s "$HOME/.local/share/flatpak/exports/share/applications/org.example.BiglyStoreTest.desktop"'
+    test -s "$HOME/.local/share/flatpak/exports/share/applications/org.example.BiglyStoreTest.desktop"
+    if "$FLATPAK_BWRAP" --unshare-user --disable-userns --ro-bind / / /bin/true; then
+        flatpak run --user org.example.BiglyStoreTest --version | grep "^jq-"
+    else
+        echo "::warning::Runner policy blocks nested user namespaces. Verified installation and persistence only."
+    fi'
 inside test -f /config/biglybt/plugins/persistence-check
 inside test -f /config/.biglybt/persistence-check
 echo "Smoke tests passed"
