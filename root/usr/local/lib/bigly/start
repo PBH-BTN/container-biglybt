@@ -18,7 +18,21 @@ if [[ ! -x biglybt/biglybt || ! -s biglybt/BiglyBT.jar ]]; then
     sleep 30
     exit 1
 fi
+export DISPLAY="${DISPLAY:-:1}"
+export GDK_BACKEND=x11
+unset WAYLAND_DISPLAY XDG_SESSION_TYPE || true
+if [[ "${DESKTOP:-}" == headless ]]; then
+    /usr/bin/python3 /usr/local/lib/bigly/seed-webui.py
+fi
 until xdpyinfo >/dev/null 2>&1; do sleep 1; done
+if [[ "${DESKTOP:-}" == headless ]]; then
+    for _ in $(seq 1 30); do
+        if xprop -root _NET_SUPPORTING_WM_CHECK 2>/dev/null | grep -q 'window id'; then
+            break
+        fi
+        sleep 0.5
+    done
+fi
 # The official launcher runs both ScriptBeforeStartup and ScriptAfterShutdown.
 # Forward shutdown to the whole launcher process group, including its Java child.
 export JDK_JAVA_OPTIONS="--enable-native-access=ALL-UNNAMED ${JDK_JAVA_OPTIONS:-}"

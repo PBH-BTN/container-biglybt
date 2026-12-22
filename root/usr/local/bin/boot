@@ -1,21 +1,48 @@
 #!/bin/bash
 set -euo pipefail
-# Keep HTTP, HTTPS and the desktop websocket behind Selkies' own login.
-# Webtop also accepts PASSWORD and CUSTOM_USER. Never supply a shared password.
-export SELKIES_ENABLE_BASIC_AUTH=true
-export SELKIES_BASIC_AUTH_USER="${SELKIES_BASIC_AUTH_USER:-${CUSTOM_USER:-biglybt}}"
-if [[ "$SELKIES_BASIC_AUTH_USER" == *:* || "$SELKIES_BASIC_AUTH_USER" =~ [[:cntrl:]] ]]; then
-    echo "Invalid Selkies username" >&2
-    exit 64
-fi
-if [[ -z "${SELKIES_BASIC_AUTH_PASSWORD:-${PASSWORD:-}}" ]]; then
-    if [[ ! -s "${SELKIES_BASIC_AUTH_PASSWORD_FILE:-}" || ! -f "${SELKIES_BASIC_AUTH_PASSWORD_FILE:-}" ]]; then
-        echo "Set SELKIES_BASIC_AUTH_PASSWORD, PASSWORD or SELKIES_BASIC_AUTH_PASSWORD_FILE before starting" >&2
+if [[ "${DESKTOP:-}" == headless ]]; then
+    webui_user="${WEBUI_USER:-admin}"
+    if [[ -z "$webui_user" || "$webui_user" == *:* || "$webui_user" =~ [[:cntrl:]] ]]; then
+        echo "Invalid WEBUI_USER" >&2
         exit 64
     fi
+    webui_port="${WEBUI_PORT:-18080}"
+    if [[ ! "$webui_port" =~ ^[0-9]+$ ]] || (( webui_port < 1 || webui_port > 65535 )); then
+        echo "Invalid WEBUI_PORT" >&2
+        exit 64
+    fi
+    if ! /usr/bin/python3 /usr/local/lib/bigly/seed-webui.py --check-seeded; then
+        webui_pass="${WEBUI_PASSWORD:-${PASSWORD:-}}"
+        if [[ -z "$webui_pass" && -s "${WEBUI_PASSWORD_FILE:-}" && -f "${WEBUI_PASSWORD_FILE:-}" ]]; then
+            webui_pass=$(tr -d '\r\n' < "$WEBUI_PASSWORD_FILE")
+        fi
+        if [[ -z "$webui_pass" ]]; then
+            echo "Set WEBUI_PASSWORD, PASSWORD or WEBUI_PASSWORD_FILE before starting" >&2
+            exit 64
+        fi
+        if (( ${#webui_pass} < 6 )); then
+            echo "WebUI password must be at least 6 characters" >&2
+            exit 64
+        fi
+    fi
+else
+    # Keep HTTP, HTTPS and the desktop websocket behind Selkies' own login.
+    # Webtop also accepts PASSWORD and CUSTOM_USER. Never supply a shared password.
+    export SELKIES_ENABLE_BASIC_AUTH=true
+    export SELKIES_BASIC_AUTH_USER="${SELKIES_BASIC_AUTH_USER:-${CUSTOM_USER:-biglybt}}"
+    if [[ "$SELKIES_BASIC_AUTH_USER" == *:* || "$SELKIES_BASIC_AUTH_USER" =~ [[:cntrl:]] ]]; then
+        echo "Invalid Selkies username" >&2
+        exit 64
+    fi
+    if [[ -z "${SELKIES_BASIC_AUTH_PASSWORD:-${PASSWORD:-}}" ]]; then
+        if [[ ! -s "${SELKIES_BASIC_AUTH_PASSWORD_FILE:-}" || ! -f "${SELKIES_BASIC_AUTH_PASSWORD_FILE:-}" ]]; then
+            echo "Set SELKIES_BASIC_AUTH_PASSWORD, PASSWORD or SELKIES_BASIC_AUTH_PASSWORD_FILE before starting" >&2
+            exit 64
+        fi
+    fi
+    export XDG_DATA_DIRS="/config/.local/share/flatpak/exports/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 fi
 export HOME=/config
-export XDG_DATA_DIRS="/config/.local/share/flatpak/exports/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
 # Complete lockdown before /init can launch any networked process.
 case "${KILL_SWITCH,,}" in
     true|yes|on|1) export KILL_SWITCH=true ;;

@@ -1,12 +1,20 @@
 #!/bin/bash
 set -e
-pgrep -x xfce4-session >/dev/null || pgrep -x plasmashell >/dev/null
-pgrep -f '[c]om.biglybt.ui.Main' >/dev/null
-prefix=${SELKIES_SUBFOLDER:-${SUBFOLDER:-}}
-prefix=${prefix#/}
-url="https://127.0.0.1:${CUSTOM_HTTPS_PORT:-3001}/${prefix:+${prefix%/}/}"
-# An anonymous 200 would be a security regression.
-[[ $(curl --noproxy '*' -ksS --max-time 5 -o /dev/null -w '%{http_code}' "$url") == 401 ]]
+if [[ "${DESKTOP:-}" == headless ]]; then
+    pgrep -x Xvfb >/dev/null
+    pgrep -x openbox >/dev/null
+    pgrep -f '[c]om.biglybt.ui.Main' >/dev/null
+    url="http://127.0.0.1:${WEBUI_PORT:-18080}/"
+    curl --noproxy '*' -fsS --max-time 5 -o /dev/null "$url"
+else
+    pgrep -x xfce4-session >/dev/null || pgrep -x plasmashell >/dev/null
+    pgrep -f '[c]om.biglybt.ui.Main' >/dev/null
+    prefix=${SELKIES_SUBFOLDER:-${SUBFOLDER:-}}
+    prefix=${prefix#/}
+    url="https://127.0.0.1:${CUSTOM_HTTPS_PORT:-3001}/${prefix:+${prefix%/}/}"
+    # An anonymous 200 would be a security regression.
+    [[ $(curl --noproxy '*' -ksS --max-time 5 -o /dev/null -w '%{http_code}' "$url") == 401 ]]
+fi
 if [[ -f /run/bigly-net/locked ]]; then
     for cmd in iptables ip6tables; do
         "$cmd" -S OUTPUT | grep -q '^-P OUTPUT DROP'

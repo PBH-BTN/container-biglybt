@@ -1,0 +1,5 @@
+#!/usr/bin/with-contenv bash
+set -eu
+export DISPLAY=:1
+until xdpyinfo >/dev/null 2>&1; do sleep 0.5; done
+exec s6-setuidgid abc openbox
