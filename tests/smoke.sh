@@ -10,9 +10,17 @@ cleanup() {
     docker volume rm "$volume" >/dev/null 2>&1 || true
 }
 trap cleanup EXIT
+desktop_mode=$(docker image inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$image" \
+    | sed -n 's/^DESKTOP=//p' | tail -n 1)
+desktop_mode=${desktop_mode:-xfce}
+
 start() {
+    local seccomp=()
+    if [[ $desktop_mode != headless ]]; then
+        seccomp=(--security-opt seccomp=flatpak-seccomp.json)
+    fi
     docker run -d --name "$name" --shm-size 1g --cap-add NET_ADMIN \
-        --security-opt no-new-privileges --security-opt seccomp=flatpak-seccomp.json \
+        --security-opt no-new-privileges "${seccomp[@]}" \
         -e KILL_SWITCH=true "$@" -v "$volume:/config" "$image"
 }
 inside() { docker exec "$name" "$@"; }
@@ -32,9 +40,13 @@ check_login() {
     done
 }
 wait_ready() {
+    local xauth=()
+    if [[ $desktop_mode != headless ]]; then
+        xauth=(XAUTHORITY=/config/.XDG/Xauthority)
+    fi
     for _ in {1..75}; do
         if inside /usr/local/bin/healthcheck >/dev/null 2>&1 &&
-           inside s6-setuidgid abc env DISPLAY=:1 XAUTHORITY=/config/.XDG/Xauthority \
+           inside s6-setuidgid abc env DISPLAY=:1 "${xauth[@]}" \
              xwininfo -root -tree 2>/dev/null | grep '"BiglyBT" "BiglyBT"' >/dev/null; then
             return
         fi
@@ -43,6 +55,58 @@ wait_ready() {
     echo "Desktop or BiglyBT failed to start" >&2
     return 1
 }
+
+if [[ $desktop_mode == headless ]]; then
+    rc=0
+    message=$(timeout 30 docker run --rm --name "$name" "$image" 2>&1) || rc=$?
+    test "$rc" = 64
+    grep -F 'Set WEBUI_PASSWORD' <<< "$message"
+
+    start -e WEBUI_USER=admin -e WEBUI_PASSWORD=smoke-check
+    wait_ready
+    inside s6-setuidgid abc test -s /config/biglybt/plugins/qbtwebui/qbtwebui_*.jar
+    inside bash -ec '
+        curl -fsS --noproxy "*" -c /tmp/c.txt -X POST \
+            -d "username=admin&password=smoke-check" http://127.0.0.1:18080/api/v2/auth/login >/dev/null
+        curl -fsS --noproxy "*" -b /tmp/c.txt http://127.0.0.1:18080/api/v2/app/version | grep -q "^v"
+        status=$(curl -fsS --noproxy "*" -b /tmp/c.txt http://127.0.0.1:18080/api/biglybt/v1/desktop/status)
+        grep -q "\"available\":true" <<< "$status"
+        grep -q "\"forwarding\":true" <<< "$status"
+        rm -f /tmp/c.txt
+    '
+    inside cat /etc/bigly-versions
+    inside bash -ec 'java -version 2>&1 | grep -F "version \"25"
+        iptables -S OUTPUT | grep "^-P OUTPUT DROP"
+        ip6tables -S OUTPUT | grep "^-P OUTPUT DROP"
+        iptables -t raw -C OUTPUT -d 127.0.0.11 -j DROP
+        test -x /config/biglybt/biglybt
+        test -d /config/.biglybt
+        s6-setuidgid abc touch /config/biglybt/plugins/persistence-check /config/.biglybt/persistence-check'
+    if inside curl --noproxy '*' -ksS --connect-timeout 3 https://1.1.1.1/ -o /dev/null; then
+        echo "Direct network leak" >&2
+        exit 1
+    fi
+    old=$(inside pgrep -of '[c]om.biglybt.ui.Main')
+    inside kill -KILL "$old"
+    sleep 3
+    wait_ready
+    test "$(inside pgrep -of '[c]om.biglybt.ui.Main')" != "$old"
+    docker stop -t 35 "$name"
+    docker rm -v "$name"
+    # Restart without PASSWORD env: persisted hash in biglybt.config should allow boot and login.
+    start
+    wait_ready
+    inside bash -ec '
+        curl -fsS --noproxy "*" -c /tmp/c.txt -X POST \
+            -d "username=admin&password=smoke-check" http://127.0.0.1:18080/api/v2/auth/login >/dev/null
+        rm -f /tmp/c.txt
+    '
+    inside test -f /config/biglybt/plugins/persistence-check
+    inside test -f /config/.biglybt/persistence-check
+    echo "Headless smoke tests passed"
+    exit 0
+fi
+
 rc=0
 message=$(timeout 30 docker run --rm --name "$name" "$image" 2>&1) || rc=$?
 test "$rc" = 64

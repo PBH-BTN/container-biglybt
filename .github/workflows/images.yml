@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        desktop: [xfce, kde]
+        desktop: [xfce, kde, headless]
         arch: [amd64, arm64]
         include:
           - arch: amd64
@@ -40,7 +40,7 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Validate desktop Compose configurations
+      - name: Validate Compose configurations
         env:
           PASSWORD: config-validation-only
         run: |
@@ -51,7 +51,7 @@ jobs:
           docker build --pull --no-cache --build-arg DESKTOP="$DESKTOP" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" -t bigly:test .
           test "$(docker image inspect --format '{{.Architecture}}' bigly:test)" = "$ARCH"
-      - name: Check desktop, login, app stores, Java, recovery and network lockdown
+      - name: Check desktop or headless Xvfb, login, Java, recovery and network lockdown
         run: bash tests/smoke.sh bigly:test
       - name: Stage tested architecture on GHCR
         if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
@@ -73,7 +73,7 @@ jobs:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          for desktop in xfce kde; do
+          for desktop in xfce kde headless; do
             tags=(-t "$GH_IMAGE:$desktop")
             if [[ $desktop == xfce ]]; then tags+=(-t "$GH_IMAGE:latest"); fi
             docker buildx imagetools create "${tags[@]}" \
@@ -103,7 +103,7 @@ jobs:
           fi
           echo "$GH_TOKEN" | skopeo login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           echo "$HUB_TOKEN" | skopeo login docker.io -u ghostchu --password-stdin
-          for tag in xfce kde latest; do
+          for tag in xfce kde headless latest; do
             skopeo copy --retry-times 4 --all "docker://$GH_IMAGE:$tag" "docker://$HUB_IMAGE:$tag"
             skopeo inspect --raw "docker://$HUB_IMAGE:$tag" |
               jq -e '[.manifests[].platform.architecture] | contains(["amd64","arm64"])'

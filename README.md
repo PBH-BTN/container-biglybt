@@ -1,11 +1,12 @@
 # container-biglybt
 
-Ubuntu LTS 上的 BiglyBT 图形客户端，使用 OpenJDK 25 和 Selkies 远程桌面。基于 [LinuxServer Webtop](https://docs.linuxserver.io/images/docker-webtop/)，提供 XFCE 和 KDE Plasma 两个 X11 桌面。使用 [BiglyBT 官方 Unix 发行包](https://github.com/BiglySoftware/BiglyBT/releases/latest)和原版启动器，保留自升级、重启和插件安装流程。
+Ubuntu LTS 上的 BiglyBT 图形客户端，使用 OpenJDK 25 和 Selkies 远程桌面。基于 [LinuxServer Webtop](https://docs.linuxserver.io/images/docker-webtop/)，提供 XFCE、KDE Plasma 两个 X11 桌面，以及基于 Xvfb + Openbox 的无桌面（Headless）镜像。使用 [BiglyBT 官方 Unix 发行包](https://github.com/BiglySoftware/BiglyBT/releases/latest)和原版启动器，保留自升级、重启和插件安装流程。
 
 | 桌面 | GHCR | Docker Hub |
 | --- | --- | --- |
 | XFCE | `ghcr.io/ghost-chu/container-biglybt:xfce` | `ghostchu/container-biglybt:xfce` |
 | KDE | `ghcr.io/ghost-chu/container-biglybt:kde` | `ghostchu/container-biglybt:kde` |
+| Headless (Xvfb + Openbox) | `ghcr.io/ghost-chu/container-biglybt:headless` | `ghostchu/container-biglybt:headless` |
 
 `latest` 指向 XFCE。每个桌面标签包含 `linux/amd64` 和 `linux/arm64`。以 [Actions](https://github.com/Ghost-chu/container-biglybt/actions) 和注册表实际发布状态为准。
 
@@ -26,12 +27,14 @@ mkdir -p vpn downloads
 | --- | --- | --- | --- |
 | XFCE | [docker-compose.xfce.yml](docker-compose.xfce.yml) | [localhost:3001](https://localhost:3001) | `./downloads-xfce` |
 | KDE Plasma | [docker-compose.kde.yml](docker-compose.kde.yml) | [localhost:3002](https://localhost:3002) | `./downloads-kde` |
+| Headless (Xvfb + Openbox) | [docker-compose.headless.yml](docker-compose.headless.yml) | [localhost:18080](http://localhost:18080)（WebUI） | `./downloads-headless` |
 
 选择一条命令即可。两个文件各自定义项目名、命名卷和端口，也可以同时运行。单独下载时，把 [flatpak-seccomp.json](flatpak-seccomp.json) 放在 YAML 同目录。使用 OpenVPN 时取消 `devices` 和 TUN 映射的注释。
 
 ```sh
 docker compose -f docker-compose.xfce.yml up -d --pull always
 docker compose -f docker-compose.kde.yml up -d --pull always
+docker compose -f docker-compose.headless.yml up -d --pull always
 ```
 
 两份文件按用途列出镜像参数与 Selkies 2.3 的环境选项。可选行默认注释。取消注释后，可直接填写值或将空值键交给同名的 shell 变量或 `.env`。例如启用 `# ENABLE_TAILSCALE: ...` 后在 `.env` 中写 `ENABLE_TAILSCALE=true`。通过 `docker compose -f docker-compose.kde.yml config --quiet` 检查配置，避免在日志中打印展开的凭据。
@@ -91,7 +94,7 @@ Flatpak 运行沙箱需要用户命名空间。Compose 使用随仓库提供的 
 
 构建镜像时自动下载 [qBittorrent WebUI 最新稳定版](https://github.com/PBH-BTN/biglybt-qbittorrentwebui/releases/latest)，核对 GitHub 发布附件的 SHA-256 后随 BiglyBT 安装到 `/config/biglybt/plugins/qbtwebui/`。启动时无需联网。已有 `/config/biglybt` 的部署沿用原安装，不自动补装或替换插件。
 
-在容器桌面的浏览器中打开 [WebUI](http://127.0.0.1:18080/)，默认用户名为 `admin`。在 BiglyBT 的 **工具 → 选项 → 插件 → qBittorrent WebUI** 查看临时密码并设置长期密码。Compose 默认不向宿主机映射此端口。
+在容器桌面的浏览器中打开 [WebUI](http://127.0.0.1:18080/)，默认用户名为 `admin`。在 BiglyBT 的 **工具 → 选项 → 插件 → qBittorrent WebUI** 查看临时密码并设置长期密码。桌面版 Compose 默认不向宿主机映射此端口；`headless` 镜像不含桌面环境与 Selkies，默认监听 `0.0.0.0:18080` 并映射至宿主机 `127.0.0.1:18080`，首次启动会按 `WEBUI_USER`（默认 `admin`）与 `WEBUI_PASSWORD`/`PASSWORD`/`WEBUI_PASSWORD_FILE`（至少 6 位）初始化登录凭据，同时通过常驻 Xvfb + Openbox 保持 SWT 窗口渲染和 WebUI 转发正常工作（可用 `XVFB_RESOLUTION` 调整虚拟分辨率，无需 `flatpak-seccomp.json`）。
 
 ## 数据与更新
 

@@ -12,8 +12,12 @@ RUN = Path("/run/bigly-net")
 LOCK = os.environ.get("KILL_SWITCH") == "true"
 MARK = "51821"
 TABLE = "51822"
-PORTS = [str(int(os.getenv(k) or v)) for k, v in
-         (("CUSTOM_PORT", 3000), ("CUSTOM_HTTPS_PORT", 3001))]
+DESKTOP = os.environ.get("DESKTOP", "")
+if DESKTOP == "headless":
+    PORTS = [str(int(os.getenv("WEBUI_PORT") or 18080))]
+else:
+    PORTS = [str(int(os.getenv(k) or v)) for k, v in
+             (("CUSTOM_PORT", 3000), ("CUSTOM_HTTPS_PORT", 3001))]
 
 
 def run(*args, **kw):
