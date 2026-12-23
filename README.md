@@ -9,6 +9,68 @@ Ubuntu LTS 上的 BiglyBT 图形客户端，使用 OpenJDK 25 和 Selkies 远程
 
 `latest` 指向 XFCE。每个桌面标签包含 `linux/amd64` 和 `linux/arm64`。以 [Actions](https://github.com/Ghost-chu/container-biglybt/actions) 和注册表实际发布状态为准。
 
+## 最简部署
+
+```yaml
+services:
+  peerbanhelper:
+    image: ghostchu/peerbanhelper-snapshot:sha-9d47ce9
+    restart: unless-stopped
+    container_name: "peerbanhelper"
+    volumes:
+      - /opt/docker-pbh-demo/peerbanhelper:/app/data
+    network_mode: host
+    # ports:
+    #   - 9898:9898
+    environment:
+      - TZ=Etc/UTC
+      - PBH_DEMOMODE=true
+      - PBH_WEB_REQUIRELOGIN=false
+    stop_grace_period: 30s
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+  biglybt:
+    image: ${REGISTRY:-ghcr.io/ghost-chu}/container-biglybt:xfce
+    restart: unless-stopped
+    container_name: "biglybt"
+    stop_grace_period: 40s
+    shm_size: 1gb
+    cap_add:
+      - NET_ADMIN
+    security_opt:
+      - no-new-privileges:true
+    # 使用 OpenVPN 时取消以下两行的注释。硬件编码可另加 /dev/dri:/dev/dri。
+    # devices:
+    #   - /dev/net/tun:/dev/net/tun
+    network_mode: host
+    # ports:
+    #   - 28080:28080
+    #   - 4000:4000
+    #   - 4001:4001
+    #   - 51000:51000
+    #   - 51000:51000/udp
+    #   - 51001:51001
+    #   - 51001:51001/udp
+    volumes:
+      - /opt/docker-pbh-demo/biglybt/config:/config             # 整个家目录，包括桌面、应用、Flatpak 运行时和 BiglyBT
+      #- tailscale:/var/lib/tailscale
+      - /opt/docker-pbh-demo/biglybt/downloads:/downloads
+      #- ${VPN_DIR:-./vpn}:/vpn:ro
+      # - ./desktop-password:/run/secrets/desktop-password:ro
+    environment:
+      SELKIES_BASIC_AUTH_USER: "admin"
+      SELKIES_BASIC_AUTH_PASSWORD: "BmWy5vAtMR7dXp3HdHGc"
+      KILL_SWITCH: "false"
+      # ENABLE_TAILSCALE: "${ENABLE_TAILSCALE:-false}"
+      PUID: "${PUID:-1000}"
+      PGID: "${PGID:-1000}"
+      TZ: "${TZ:-Asia/Shanghai}"
+      LC_ALL: "${LC_ALL:-zh_CN.UTF-8}"
+      LANGUAGE: "${LANGUAGE:-zh_CN:zh}"
+      BIGLYBT_HEAP: "${BIGLYBT_HEAP:-1024m}"   # 仅首次生成 java.vmoptions
+      JDK_JAVA_OPTIONS: "${JDK_JAVA_OPTIONS:--Duser.language=zh -Duser.country=CN}"
+```
+
 ## 运行
 
 ```sh
